@@ -7,6 +7,7 @@ import AdminCustomSelect from "../../components/AdminCustomSelect";
  * Admin → 🎮 Donat (sayt orqali o'yin valyutasi: starsjoy.uz/donat).
  * Stars/Premium tablari bilan bir xil ko'rinish: qidiruv, holat filtri, ixcham karta, bosilsa tafsilot.
  * To'langan, lekin yetkazilmagan buyurtmada "📤 Yuborish" kartaning o'zida turadi.
+ * Muddati o'tgan / to'lov kutilayotgan buyurtmada yuborish tafsilot ichida (admin pul kelganini o'zi tekshiradi).
  * Narx sozlamalari (USDT kursi, ustama) pastda, yopiq holda.
  */
 
@@ -23,6 +24,8 @@ const gameName = (slug) => GAME[slug] || (slug ? slug[0].toUpperCase() + slug.sl
 
 // To'langan, lekin mijozga yetmagan: shu holatlarda "Yuborish" chiqadi (backend ham shuni tekshiradi)
 const needsSend = (it) => it.payment_status === "paid" && ["failed", "error", "processing"].includes(it.status);
+// Muddati o'tgan / to'lov kutilayotgan: pul kelganini admin o'zi tekshirsa, qo'lda yuborish mumkin
+const canManual = (it) => it.payment_status !== "paid" && ["expired", "pending"].includes(it.status);
 
 function view(it) {
   if (it.status === "completed") return ["✅", "Yetkazildi", "#27ae60"];
@@ -89,10 +92,19 @@ export default function AdminDonat() {
 
   const send = async (it) => {
     const to = it.player_id ? `ID ${it.player_id}${it.player_name ? ` (${it.player_name})` : ""}` : it.contact || "havola";
-    if (!window.confirm(`#${it.id} yuborilsinmi?\n${gameName(it.game_slug)} · ${it.item_name} → ${to}`)) return;
+    const manual = canManual(it);
+    const ask = manual
+      ? `⚠️ #${it.id} uchun to'lov tizimda tasdiqlanmagan (${it.status === "expired" ? "muddati o'tgan" : "to'lov kutilmoqda"}).\n\n` +
+        `${fmt(it.summ)} so'm kartaga kelganini o'zingiz tekshirdingizmi?\n\n${gameName(it.game_slug)} · ${it.item_name} → ${to}\n\nYuborilsinmi?`
+      : `#${it.id} yuborilsinmi?\n${gameName(it.game_slug)} · ${it.item_name} → ${to}`;
+    if (!window.confirm(ask)) return;
     setSending(it.id);
     try {
-      const r = await apiFetch(`/api/admin/donat/${it.id}/resend`, { method: "POST" });
+      const r = await apiFetch(`/api/admin/donat/${it.id}/resend`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(manual ? { confirm_unpaid: true } : {}),
+      });
       const d = await r.json().catch(() => ({}));
       if (!d.success) alert(d.error || "Yuborilmadi");
       else {
@@ -263,6 +275,21 @@ export default function AdminDonat() {
                         <div className="detail-item">
                           <span className="detail-label">Xato</span>
                           <span className="detail-value" style={{ color: "#ff8a8a" }}>{it.error}</span>
+                        </div>
+                      )}
+                      {canManual(it) && (
+                        <div className="order-actions" style={{ gridColumn: "1 / -1" }}>
+                          <button
+                            type="button"
+                            className={`action-btn send${sending === it.id ? " action-btn--sending" : ""}`}
+                            disabled={Boolean(sending) || sent === it.id}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              send(it);
+                            }}
+                          >
+                            {sent === it.id ? "✓ Yuborildi!" : sending === it.id ? "Yuborilmoqda..." : "📤 Yuborish (to'lovni o'zim tekshirdim)"}
+                          </button>
                         </div>
                       )}
                       {it.delivered_at && (
