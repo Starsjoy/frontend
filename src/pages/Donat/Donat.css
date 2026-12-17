@@ -105,3 +105,21 @@
 .dn-secret__code code { font-size: 16px; font-weight: 700; color: var(--pt-amount); overflow-wrap: anywhere; text-align: left; }
 .dn-secret__code span { flex: none; font-size: 13px; font-weight: 600; color: var(--pt-accent); }
 a.dn-secret__btn { display: grid !important; place-items: center; text-decoration: none; }
+
+/* Telegram orqali kirish va "Buyurtmalarim" oynalari */
+.dn-modal { z-index: 1002; }
+.dn-modal .pc-sub { line-height: 1.45; }
+.dn-modal .sjs-spin { margin: 18px auto; }
+.dn-tgbadge { color: #fff; background: #229ed9; }
+.dn-tgsteps { margin: 0; padding: 12px 14px 12px 34px; border-radius: 14px; background: var(--pt-surface-2); font-size: 14.5px; line-height: 1.75; text-align: left; }
+a.dn-tgopen { text-decoration: none; background: #229ed9; }
+.dn-tgwait { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 16px 0 0; font-size: 14px; color: var(--pt-muted); }
+.dn-modal__close { width: 100%; min-height: 44px; margin-top: 8px; border: 0; background: none; color: var(--pt-muted); font: inherit; font-size: 15px; cursor: pointer; }
+.dn-mybtn { display: flex; align-items: center; justify-content: center; gap: 4px; width: 100%; min-height: 48px; margin-top: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--blue-ink); font: inherit; font-size: 15px; font-weight: 620; cursor: pointer; }
+.dn-mo { margin-top: 8px; padding: 12px 14px; border-radius: 14px; background: var(--pt-surface-2); text-align: left; }
+.dn-mo__top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 14.5px; }
+.dn-mo__top span { flex: none; font-size: 12.5px; font-weight: 600; color: var(--pt-muted); }
+.dn-mo__top span.is-ok { color: var(--pt-ok); }
+.dn-mo small { font-size: 12.5px; color: var(--pt-muted); }
+.dn-mo__code { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; margin-top: 8px; padding: 10px 12px; border: 0; border-radius: 10px; background: var(--pt-surface); color: var(--pt-accent); font: inherit; font-size: 13.5px; font-weight: 600; text-decoration: none; cursor: pointer; }
+.dn-mo__code code { font-size: 15px; font-weight: 700; color: var(--pt-amount); overflow-wrap: anywhere; text-align: left; }

@@ -7,6 +7,8 @@ import PaymentStatus from "../../components/PaymentTransfer/PaymentStatus";
 import "../../components/PaymentTransfer/PaymentTransfer.css";
 import { useTranslation } from "../../context/LanguageContext";
 import { ChevronDown, ChevronLeft, ChevronRight, SupportIcon } from "../../ui/Brand";
+import { isInTelegram } from "../../utils/webSession";
+import { authHeaders, getAuth, loadMyOrders, logout, pollLogin, readPending, saveAuth, savePending, startLogin } from "./donatAuth";
 import { SUPPORT_URL, curImgUrl, gameImgUrl, makeHelpers, preloadDonatImages } from "./donatText";
 import "../Stars/Stars.css";
 import "../../ui/ui.css";
@@ -14,7 +16,7 @@ import "./Donat.css";
 
 /**
  * Donat (o'yin valyutasi): donat.starsjoy.uz va /donat.
- * Login talab qilinmaydi: faqat ochiq /api/donat/* endpointlari.
+ * Ko'rish ochiq, xarid Telegram orqali kirgandan keyin (donatAuth.js): natija va kod botga ham boradi.
  * Qadamlar: 1 o'yin → 2 paket → 3 akkaunt (giftcard'da yo'q) → 4 tasdiq → to'lov → holat.
  * Joriy buyurtma tokeni localStorage'da: sahifa yangilansa to'lov/holat ekrani qaytadi.
  */
@@ -58,6 +60,12 @@ function setQuery(key, value) {
   }
 }
 
+const TelegramIcon = ({ size }) => (
+  <svg viewBox="0 0 24 24" width={size} height={size} fill="currentColor" aria-hidden="true">
+    <path d="M21.4 4.6 2.9 11.8c-1.2.5-1.2 1.2-.2 1.5l4.7 1.5 1.8 5.5c.2.6.4.8.9.8.4 0 .6-.2.8-.4l2.3-2.2 4.8 3.5c.9.5 1.5.2 1.7-.8l3.1-14.7c.3-1.3-.5-1.8-1.4-1.4ZM8.9 14.4l8.6-5.4c.4-.3.8-.1.5.2l-7 6.4-.3 3.1z" />
+  </svg>
+);
+
 // Rasm yuklanmasa, nomning bosh harfi chiqadi
 function Art({ src, title, className }) {
   const [failed, setFailed] = useState(false);
@@ -85,7 +93,6 @@ export default function Donat() {
   const [showAll, setShowAll] = useState(false);
   const [pid, setPid] = useState("");
   const [zone, setZone] = useState("");
-  const [contact, setContact] = useState("");
   const [nick, setNick] = useState(null); // { kind: ok|bad|wait, text, name }
   const [checkedFor, setCheckedFor] = useState("");
   const [showHelp, setShowHelp] = useState(false);
@@ -102,6 +109,14 @@ export default function Donat() {
   const [cancelAsk, setCancelAsk] = useState(false);
   const [now, setNow] = useState(Date.now());
   const [copied, setCopied] = useState("");
+
+  // ── Telegram orqali kirish va "Buyurtmalarim"
+  const inTg = isInTelegram();
+  const [auth, setAuth] = useState(getAuth);
+  const [login, setLogin] = useState(null); // { st: loading|wait|expired|error, next: buy|orders, url, rid, secret }
+  const [buyNext, setBuyNext] = useState(false); // kirishdan keyin xarid davom etadi
+  const [myOrders, setMyOrders] = useState(null); // { list: null|[], error }
+  const loginSeq = useRef(0);
 
   const games = catalog?.games || [];
   const game = games.find((g) => g.slug === slug);
@@ -245,26 +260,138 @@ export default function Donat() {
     else stage = { delivering: "received", delivered: "success", problem: "failed", expired: "expired" }[order.state] || null;
   }
 
+  // ── Telegram orqali kirish
+  const dropAuth = () => { saveAuth(null); setAuth(null); };
+
+  const beginLogin = async (next) => {
+    const seq = ++loginSeq.current;
+    setLogin({ st: "loading", next });
+    try {
+      const d = await startLogin(lang);
+      if (seq !== loginSeq.current) return; // shu orada yopilgan
+      const req = { rid: d.rid, secret: d.secret, url: d.url, next };
+      savePending({ ...req, form: { slug, itemId, pid, zone, step } });
+      setLogin({ st: "wait", ...req });
+    } catch {
+      if (seq === loginSeq.current) setLogin({ st: "error", next });
+    }
+  };
+
+  const closeLogin = () => {
+    loginSeq.current += 1;
+    savePending(null);
+    setLogin(null);
+  };
+
+  const openMyOrders = async (a = auth) => {
+    if (!inTg && !a) { beginLogin("orders"); return; }
+    setMyOrders({ list: null });
+    try {
+      const r = await loadMyOrders(a);
+      if (r.needLogin) {
+        setMyOrders(null);
+        dropAuth();
+        if (!inTg) beginLogin("orders");
+        return;
+      }
+      setMyOrders((prev) => prev && { list: r.orders });
+    } catch {
+      setMyOrders((prev) => prev && { list: [], error: true });
+    }
+  };
+
+  // Sahifa tasdiq paytida qayta yuklangan bo'lsa: forma va kutish tiklanadi
+  useEffect(() => {
+    const p = readPending();
+    if (!p || getAuth() || inTg || saved.current?.token) return;
+    if (p.form?.slug) {
+      initialGame.current = "";
+      setSlug(p.form.slug);
+      setItemId(p.form.itemId || "");
+      setPid(p.form.pid || "");
+      setZone(p.form.zone || "");
+      setStep(p.form.step || 1);
+    }
+    setLogin({ st: "wait", rid: p.rid, secret: p.secret, url: p.url, next: p.next });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Tasdiqni kutish. Mijoz Telegram'dan qaytishi bilan darhol tekshiriladi.
+  const waitRid = login?.st === "wait" ? login.rid : "";
+  useEffect(() => {
+    if (!waitRid) return undefined;
+    const { secret, next } = login;
+    let alive = true;
+    let running = false;
+    let timer;
+    const tick = async () => {
+      if (running) return;
+      running = true;
+      clearTimeout(timer);
+      try {
+        const d = await pollLogin(waitRid, secret);
+        if (d.state === "ok" && d.token) {
+          // token bir marta beriladi: oyna yopilgan bo'lsa ham saqlaymiz
+          const a = { token: d.token, user: d.user };
+          saveAuth(a);
+          setAuth(a);
+          savePending(null);
+          if (alive) {
+            setLogin(null);
+            if (next === "orders") openMyOrders(a);
+            else setBuyNext(true);
+          }
+          return;
+        }
+        if (alive && d.state === "expired") {
+          savePending(null);
+          setLogin((l) => l && { ...l, st: "expired" });
+          return;
+        }
+      } catch {
+        /* tarmoq xatosi: keyingi urinish */
+      } finally {
+        running = false;
+      }
+      if (alive) timer = setTimeout(tick, document.hidden ? 15000 : 4000);
+    };
+    const onVisible = () => { if (!document.hidden) tick(); };
+    tick();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [waitRid]);
+
   const createOrder = async () => {
     if (!game || !item || busy) return;
     if (!(await checkPlayer(false))) { setStep(3); return; }
+    if (!inTg && !auth) { beginLogin("buy"); return; }
     setBusy(true);
     setErr("");
     try {
       const res = await apiFetch("/api/donat/order", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...authHeaders(auth) },
         body: JSON.stringify({
           game: game.slug,
           item: item.id,
           player_id: needsId ? pidVal : undefined,
           server_id: needsZone ? zoneVal : undefined,
-          contact: contact.trim() || undefined,
           lang,
           site: SITE,
         }),
       });
       const d = await res.json().catch(() => ({}));
+      if (d.code === "LOGIN_REQUIRED" && !inTg) {
+        setBusy(false);
+        dropAuth();
+        beginLogin("buy");
+        return;
+      }
       if (!res.ok || d.success === false || !d.token) {
         setErr(d.error || t.errNet);
         setBusy(false);
@@ -290,6 +417,14 @@ export default function Donat() {
       setBusy(false);
     }
   };
+
+  // Kirish tugadi va katalog tayyor: xaridni davom ettiramiz
+  useEffect(() => {
+    if (!buyNext || !auth || !game || !item) return;
+    setBuyNext(false);
+    createOrder();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [buyNext, auth, game, item]);
 
   const markPaid = (v) => {
     setPaid(v);
@@ -544,20 +679,6 @@ export default function Donat() {
           </div>
         </div>
       </section>
-      <section className="sjs-field">
-        <label htmlFor="dn-contact">{t.contact} <span className="sjg-opt">{t.optional}</span></label>
-        <input
-          id="dn-contact"
-          className="sjs-input"
-          value={contact}
-          onChange={(e) => setContact(e.target.value)}
-          placeholder={t.contactPh}
-          autoCapitalize="none"
-          autoCorrect="off"
-          spellCheck="false"
-          maxLength={64}
-        />
-      </section>
       {needsId && <p className="sjs-note dn-warn">{t.agree}</p>}
     </>
   );
@@ -669,6 +790,65 @@ export default function Donat() {
     </>
   );
 
+  const loginModal = login && createPortal(
+    <div className="pc-overlay dn-modal" role="dialog" aria-modal="true" aria-label={t.tgTitle}>
+      <div className="pc-panel">
+        <div className="pc-badge dn-tgbadge"><TelegramIcon size={28} /></div>
+        <h3 className="pc-title">{t.tgTitle}</h3>
+        <p className="pc-sub">{t.tgText}</p>
+        {login.st === "loading" && <div className="sjs-spin" />}
+        {login.st === "wait" && (
+          <>
+            <ol className="dn-tgsteps">{t.tgSteps.map((x) => <li key={x}>{x}</li>)}</ol>
+            <a className="pc-cta dn-tgopen" href={login.url} target="_blank" rel="noopener noreferrer">{t.tgOpen}</a>
+            <p className="dn-tgwait" role="status"><span className="dn-btnspin" />{t.tgWait}</p>
+          </>
+        )}
+        {(login.st === "expired" || login.st === "error") && (
+          <>
+            <p className="sjs-promo-msg is-error">{login.st === "expired" ? t.tgExpired : t.errNet}</p>
+            <button type="button" className="pc-cta" onClick={() => beginLogin(login.next)}>{t.tgRetry}</button>
+          </>
+        )}
+        <button type="button" className="dn-modal__close" onClick={closeLogin}>{t.close}</button>
+      </div>
+    </div>,
+    document.body,
+  );
+
+  const ordersModal = myOrders && createPortal(
+    <div className="pc-overlay dn-modal" role="dialog" aria-modal="true" aria-label={t.myOrders} onClick={() => setMyOrders(null)}>
+      <div className="pc-panel" onClick={(e) => e.stopPropagation()}>
+        <h3 className="pc-title">{t.myOrders}</h3>
+        {auth?.user?.username && <p className="pc-sub">@{auth.user.username}</p>}
+        {myOrders.list === null && <div className="sjs-spin" />}
+        {myOrders.list?.length === 0 && <p className="pc-sub">{myOrders.error ? t.errNet : t.noOrders}</p>}
+        {myOrders.list?.map((o) => (
+          <div className="dn-mo" key={o.order_id}>
+            <div className="dn-mo__top">
+              <b>{o.game} · {H.pretty(o.item || "", games.find((g) => g.slug === o.game_slug)?.unit)}</b>
+              <span className={o.state === "delivered" ? "is-ok" : ""}>{t.stShort[o.state] || ""}</span>
+            </div>
+            <small>#{o.order_id} · {formatAmount(o.amount)}{o.player_id ? ` · ID ${o.player_id}` : ""}</small>
+            {o.link && (o.secret_kind === "code" ? (
+              <button type="button" className="dn-mo__code" onClick={() => copy(`mo${o.order_id}`, o.link)}>
+                <code>{o.link}</code>
+                <span>{copied === `mo${o.order_id}` ? t.copied : t.copy}</span>
+              </button>
+            ) : /^https?:\/\//i.test(o.link) ? (
+              <a className="dn-mo__code" href={o.link} target="_blank" rel="noopener noreferrer">{t.open}</a>
+            ) : null)}
+          </div>
+        ))}
+        <button type="button" className="pc-cta" onClick={() => setMyOrders(null)}>{t.close}</button>
+        {!inTg && auth && (
+          <button type="button" className="dn-modal__close" onClick={() => { logout(auth); dropAuth(); setMyOrders(null); }}>{t.logout}</button>
+        )}
+      </div>
+    </div>,
+    document.body,
+  );
+
   return (
     <div className="sjp-root sjs-root dn-root">
       <div className={`sjs-page ${showBar ? "has-bar" : ""}`}>
@@ -695,6 +875,13 @@ export default function Donat() {
 
         {content}
 
+        {step === 1 && catalog && (
+          <button type="button" className="dn-mybtn" onClick={() => openMyOrders()}>
+            {t.myOrders}
+            <ChevronRight size={16} />
+          </button>
+        )}
+
         {showBar && (
           <>
             {err && <p className="sjs-promo-msg is-error dn-err">{err}</p>}
@@ -717,6 +904,8 @@ export default function Donat() {
       </div>
 
       {overlays}
+      {loginModal}
+      {ordersModal}
     </div>
   );
 }
