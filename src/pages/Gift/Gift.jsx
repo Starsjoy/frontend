@@ -29,7 +29,7 @@ import { getTgUser, requireLogin } from "../../utils/webSession";
 // Qaytarish uchun `hidden: true` ni olib tashlash kifoya.
 const GIFTS_RAW = [
   { id: "5170145012310081615", stars: 15 },
-  { id: "5170233102089322756", stars: 15 }, // 🧸 eski mishka, Telegram katalogiga qaytdi
+  { id: "5170233102089322756", stars: 15, hidden: true }, // 🧸 eski mishka, vaqtincha yashirildi (2026-12-25): Telegram STARGIFT_INVALID qaytaryapti
   { id: "5170250947678437525", stars: 25 },
   { id: "5168103777563050263", stars: 25 },
   { id: "5170144170496491616", stars: 50 },
