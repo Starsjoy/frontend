@@ -1,15 +1,17 @@
 import { useEffect, useState } from "react";
 import apiFetch from "../utils/apiFetch";
+import { DELAY_HOURS_FALLBACK } from "../utils/delayTime";
 
 /**
  * Admin panel → Sozlamalar → "Kechikish ogohlantirishi" switchi.
- * Yoqilganda mijozga "buyurtma 12 soatgacha kechikishi mumkin" ko'rsatiladi.
+ * Yoqilganda mijozga "buyurtma N soatgacha kechikishi mumkin" ko'rsatiladi.
+ * Hook soatni qaytaradi (1/2/4/8/16), o'chiq bo'lsa 0.
  *
  * Qiymat har yuklanishda /api/app-config dan keladi (build'ga yopishtirilmaydi),
  * shuning uchun admin switchi darhol ishlaydi. Bir nechta komponent bir vaqtda
  * so'ramasin — 30 soniyalik umumiy kesh.
  *
- * Lokal dev: `?delay=1` URL parametri switch'siz ko'rinishni sinash uchun
+ * Lokal dev: `?delay=4` (soat) URL parametri switch'siz ko'rinishni sinash uchun
  * (faqat `npm run dev` da — production build'da bu kod yo'q).
  */
 
@@ -22,9 +24,9 @@ function devOverride() {
   if (!import.meta.env.DEV) return null;
   try {
     const q = new URLSearchParams(window.location.search).get("delay");
-    if (q === "1") sessionStorage.setItem("dev_delay_notice", "1");
+    if (Number(q) > 0) sessionStorage.setItem("dev_delay_notice", q);
     if (q === "0") sessionStorage.removeItem("dev_delay_notice");
-    return sessionStorage.getItem("dev_delay_notice") === "1" ? true : null;
+    return Number(sessionStorage.getItem("dev_delay_notice")) || null;
   } catch {
     return null;
   }
@@ -36,11 +38,11 @@ function load() {
     inflight = apiFetch("/api/app-config")
       .then((r) => (r.ok ? r.json() : null))
       .then((cfg) => {
-        cache = Boolean(cfg?.delay_notice);
+        cache = cfg?.delay_notice ? Number(cfg.delay_notice_hours) || DELAY_HOURS_FALLBACK : 0;
         cacheAt = Date.now();
         return cache;
       })
-      .catch(() => cache ?? false)
+      .catch(() => cache ?? 0)
       .finally(() => {
         inflight = null;
       });
@@ -50,20 +52,20 @@ function load() {
 
 export function useDelayNotice() {
   const forced = devOverride();
-  const [on, setOn] = useState(() => forced ?? cache ?? false);
+  const [hours, setHours] = useState(() => forced ?? cache ?? 0);
 
   useEffect(() => {
     if (forced) return undefined;
     let alive = true;
     load().then((v) => {
-      if (alive) setOn(Boolean(v));
+      if (alive) setHours(v);
     });
     return () => {
       alive = false;
     };
   }, [forced]);
 
-  return forced ?? on;
+  return forced ?? hours;
 }
 
 export default useDelayNotice;

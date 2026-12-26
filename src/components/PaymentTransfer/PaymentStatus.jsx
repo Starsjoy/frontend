@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { useTranslation } from "../../context/LanguageContext";
 import { Countdown } from "./PaymentTransfer";
 import useDelayNotice from "../../hooks/useDelayNotice";
+import { delayTime } from "../../utils/delayTime";
 import "./PaymentTransfer.css";
 
 /**
@@ -156,7 +157,7 @@ export default function PaymentStatus({
   children,           // ixtiyoriy qo'shimcha blok (Donat: aktivatsiya kodi/havolasi)
   embedded = false,   // /test sahifasidagi ramka uchun: portal va scroll-lock'siz
 }) {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const user = (recipient || "").replace(/^@/, "").trim();
   const amountText = `${formatAmount(amount)} ${t("common.currency")}`;
   const fill = (key) =>
@@ -177,7 +178,7 @@ export default function PaymentStatus({
     };
   }, [embedded]);
 
-  // Admin: "Kechikish ogohlantirishi" yoqilgan — "12 soatgacha" matni
+  // Admin: "Kechikish ogohlantirishi" yoqilgan: tanlangan muddat (soat), o'chiq bo'lsa 0
   const delayNotice = useDelayNotice();
 
   const openSupport = () => window.open(SUPPORT_URL, "_blank");
@@ -195,7 +196,7 @@ export default function PaymentStatus({
       note: autoClose != null ? fill("status.successNote") : "",
     },
     failed: { title: fill("status.failedTitle"), callout: fill("status.failedText"), note: orderId ? fill("status.failedNote") : "" },
-    delayed: { title: fill("status.delayedTitle"), callout: fill(delayNotice ? "status.delayedText12h" : "status.delayedText"), note: fill("status.delayedNote") },
+    delayed: { title: fill("status.delayedTitle"), callout: fill(delayNotice ? "status.delayedTextTime" : "status.delayedText").replace("{time}", delayTime(language, delayNotice)), note: fill("status.delayedNote") },
     expired: { title: fill("status.expiredTitle"), callout: fill("status.expiredText"), note: fill("status.expiredNote") },
   }[stage];
 

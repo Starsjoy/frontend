@@ -11,6 +11,8 @@ import AdminBonus from "./AdminBonus";
 import AdminPremiumWait from "./AdminPremiumWait";
 import AdminAiWarnings from "./AdminAiWarnings";
 import AdminDonat from "./AdminDonat";
+import DelayNoticeSwitch from "./DelayNoticeSwitch";
+import { DELAY_HOURS_FALLBACK } from "../../utils/delayTime";
 
 const WARNING_FILTER_OPTIONS = [
   { value: "all", label: "Hammasi", icon: "📋" },
@@ -268,11 +270,12 @@ export default function AdminPanel() {
   // 🔧 Maintenance mode
   const [maintenanceMode, setMaintenanceMode] = useState(false);
   const [maintenanceLoading, setMaintenanceLoading] = useState(false);
-  // "Buyurtmalar 12 soatgacha kechikishi mumkin" — mijozga ogohlantirish
-  const [delayNotice, setDelayNotice] = useState(false);
+  // "Buyurtmalar N soatgacha kechikishi mumkin": mijozga ogohlantirish muddati
+  const [delayHours, setDelayHours] = useState(0); // 0 — o'chiq
   const [forceSub, setForceSub] = useState(false);
   const [forceSubLoading, setForceSubLoading] = useState(false);
   const [delayNoticeLoading, setDelayNoticeLoading] = useState(false);
+  const [delayNoticeError, setDelayNoticeError] = useState("");
   // Telegram qoidasi: Mini App mijozni brauzerdagi saytga (app.starsjoy.uz) o'tkazadi
   const [webHandoff, setWebHandoff] = useState(false);
   const [webHandoffLoading, setWebHandoffLoading] = useState(false);
@@ -402,7 +405,7 @@ export default function AdminPanel() {
   const applySettingsFromApi = (data) => {
     if (!data) return;
     if (data.maintenance !== undefined) setMaintenanceMode(Boolean(data.maintenance));
-    if (data.delay_notice !== undefined) setDelayNotice(Boolean(data.delay_notice));
+    if (data.delay_notice !== undefined) setDelayHours(data.delay_notice ? Number(data.delay_notice_hours) || DELAY_HOURS_FALLBACK : 0);
     if (data.web_handoff !== undefined) setWebHandoff(Boolean(data.web_handoff));
     if (data.force_subscription !== undefined) setForceSub(Boolean(data.force_subscription));
     if (data.stars_purchase_mode) {
@@ -495,18 +498,22 @@ export default function AdminPanel() {
     setWebHandoffLoading(false);
   };
 
-  const toggleDelayNotice = async () => {
+  /** 0 — o'chirish, aks holda shu muddat bilan yoqish */
+  const selectDelayHours = async (hours) => {
     setDelayNoticeLoading(true);
+    setDelayNoticeError("");
     try {
       const res = await apiFetch("/api/admin/delay-notice", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ enabled: !delayNotice }),
+        body: JSON.stringify(hours ? { enabled: true, hours } : { enabled: false }),
       });
       const data = await res.json();
       if (res.ok) applySettingsFromApi(data);
+      else setDelayNoticeError(data?.error || "Saqlanmadi, qayta urinib ko‘ring");
     } catch (err) {
-      console.error("Delay notice toggle xato:", err);
+      console.error("Delay notice xato:", err);
+      setDelayNoticeError("Saqlanmadi, internetni tekshirib qayta urinib ko‘ring");
     }
     setDelayNoticeLoading(false);
   };
@@ -3866,36 +3873,12 @@ export default function AdminPanel() {
             </p>
           </div>
 
-          <h3 className="settings-section-title">⏳ Kechikish ogohlantirishi</h3>
-          <p className="settings-section-desc">
-            Balans bilan muammo bo‘lganda yoqing — mijozlarga “buyurtmalar 12 soatgacha
-            kechikishi mumkin” degan ogohlantirish ko‘rsatiladi. Yetkazish o‘zi to‘xtamaydi.
-          </p>
-          <div className="purchase-mode-settings">
-            <div className="purchase-mode-switch purchase-mode-switch--large">
-              <button
-                type="button"
-                className={`purchase-mode-btn ${!delayNotice ? "active paymee" : ""}`}
-                onClick={() => delayNotice && toggleDelayNotice()}
-                disabled={delayNoticeLoading}
-              >
-                O‘chiq
-              </button>
-              <button
-                type="button"
-                className={`purchase-mode-btn ${delayNotice ? "active warn" : ""}`}
-                onClick={() => !delayNotice && toggleDelayNotice()}
-                disabled={delayNoticeLoading}
-              >
-                Yoqilgan
-              </button>
-            </div>
-            <p className="settings-hint">
-              {delayNotice
-                ? "Hozir: mijozlar “12 soatgacha kechikishi mumkin” ogohlantirishini ko‘rmoqda (30 soniyada yangilanadi)."
-                : "Hozir: ogohlantirish ko‘rsatilmayapti."}
-            </p>
-          </div>
+          <DelayNoticeSwitch
+            value={delayHours}
+            loading={delayNoticeLoading}
+            error={delayNoticeError}
+            onSelect={selectDelayHours}
+          />
 
           {/* ========== TO'LOV KARTASI (UZCARD ⇄ HUMO) ==========
               Tabning ENG TEPASIDA: eng tez-tez ishlatiladigan switch shu.

@@ -496,7 +496,7 @@
     "cardDetected": "Card detected: •••• {last4}",
     "delayedTitle": "Payment received",
     "delayedText": "Delivery of **{productName}** is delayed. The admin will **send it manually shortly**, and you'll get a Telegram notification.",
-    "delayedText12h": "Due to network disruptions, your **{productName}** order **may be delayed by up to 12 hours**. You'll get a Telegram message once it's sent.",
+    "delayedTextTime": "Due to network disruptions, your **{productName}** order **may be delayed by {time}**. You'll get a Telegram message once it's sent.",
     "delayedNote": "Your money is safe, no need to pay again"
   },
   "rewards": {
@@ -612,7 +612,7 @@
     "sending": "Sending...",
     "back": "Back",
     "delayTitle": "Orders may be delayed",
-    "delayText": "Due to network disruptions, orders may be delayed by up to 12 hours. Your payment is safe and your order will be delivered.",
-    "delayShort": "Orders may currently take up to 12 hours. Your payment is safe and your order will be delivered."
+    "delayText": "Due to network disruptions, orders may be delayed by {time}. Your payment is safe and your order will be delivered.",
+    "delayShort": "Orders may currently take {time}. Your payment is safe and your order will be delivered."
   }
 }

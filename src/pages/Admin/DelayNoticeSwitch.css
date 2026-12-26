@@ -1,0 +1,51 @@
+/* Kechikish muddati: 3 ustun, har qanday telefonda ikki qatorga sig'adi */
+.dn-pick {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  max-width: 360px;
+  margin-bottom: 12px;
+}
+
+.dn-pick__btn {
+  min-height: 44px;
+  padding: 0 8px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.dn-pick__btn:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+
+.dn-pick__btn.is-off {
+  background: rgba(16, 185, 129, 0.3);
+  border-color: rgba(16, 185, 129, 0.45);
+  color: #6ee7b7;
+}
+
+.dn-pick__btn.is-on {
+  background: rgba(255, 184, 0, 0.28);
+  border-color: rgba(255, 184, 0, 0.5);
+  color: #ffd27a;
+}
+
+.dn-pick__err {
+  margin: 8px 0 0;
+  color: #ff8f8f;
+  font-size: 12px;
+}
+
+@media (max-width: 480px) {
+  .dn-pick {
+    max-width: 100%;
+  }
+}
