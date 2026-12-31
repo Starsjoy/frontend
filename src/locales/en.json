@@ -231,6 +231,11 @@
     "send": "Send",
     "delete": "Delete"
   },
+  "giftStopped": {
+    "title": "Gift sales have stopped",
+    "text": "Buy Stars and send any gift you like yourself, right in Telegram.",
+    "cta": "Buy Stars"
+  },
   "gift": {
     "title": "Send Gift",
     "subtitle": "Send a gift to your friends",

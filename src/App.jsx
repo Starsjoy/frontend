@@ -10,7 +10,7 @@ import Referral from "./pages/Referral/Referral";
 import Profile from "./pages/Profile/Profile";
 import History from "./pages/History/History";
 import Challenges from "./pages/Challenges/Challenges";
-import Gift from "./pages/Gift/Gift";
+import GiftStopped from "./pages/Gift/GiftStopped";
 import Discount from "./pages/Discount/Discount";
 import Notifications from "./pages/Notifications/Notifications";
 import TermsOfService from "./pages/Legal/TermsOfService";
@@ -138,7 +138,7 @@ function App() {
                 <Route path="/profile" element={<Profile />} />
                 <Route path="/history" element={<History />} />
                 <Route path="/challenges" element={<Challenges />} />
-                <Route path="/gift" element={<Gift />} />
+                <Route path="/gift" element={<GiftStopped />} />
                 <Route path="/discount" element={<Discount />} />
                 <Route path="/notifications" element={<Notifications />} />
                 <Route path="/terms" element={<TermsOfService />} />

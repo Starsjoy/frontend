@@ -13,7 +13,6 @@ import "./OnboardingTour.css";
 
 import starsGif from "../../assets/stars.gif";
 import premiumGif from "../../assets/premium_gif.gif";
-import giftSticker from "../../assets/5800655655995968830.tgs";
 
 const SPOT_PAD = 10;
 const MAX_TRIES = 20; // ~2.4s; topilmasa spotlightsiz davom etadi
@@ -55,13 +54,6 @@ function buildSteps(t, paths) {
       { tourId: "tour-premium-submit", route: paths.premium, hint: "tap", hintPlacement: "above", cardPlacement: "top", scrollBlock: "end", icon: "🛒", title: s("premium.step3Title"), desc: s("premium.step3Desc") },
       cardStep("premium"),
       payStep("premium"),
-    ],
-    gift: [
-      { tourId: "tour-gift-btn", route: "/", hint: "tap", hintPlacement: "below", advanceOnTap: true, icon: "🎁", title: s("gift.step0Title"), desc: s("gift.step0Desc") },
-      { tourId: "tour-username", route: "/gift", hint: "type", icon: "👤", title: s("gift.step1Title"), desc: s("gift.step1Desc") },
-      { tourId: "tour-gift-select", route: "/gift", hint: "tap", hintPlacement: "above", advanceOnTap: true, scrollBlock: "center", icon: "🎀", title: s("gift.step2Title"), desc: s("gift.step2Desc") },
-      cardStep("gift"),
-      payStep("gift"),
     ],
   };
 }
@@ -213,7 +205,6 @@ export default function OnboardingTour() {
   const SERVICE_INFO = {
     stars: { label: "Telegram Stars", media: "gif", src: starsGif, color: "#f9a825", desc: t("onboarding.starsServiceDesc") },
     premium: { label: "Telegram Premium", media: "gif", src: premiumGif, color: "#0088cc", desc: t("onboarding.premiumServiceDesc") },
-    gift: { label: "Telegram Gift", media: "tgs", src: giftSticker, color: "#7c3aed", desc: t("onboarding.giftServiceDesc") },
   };
 
   const showSpotlight = currentStep?.tourId && !gaveUp;

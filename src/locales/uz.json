@@ -232,6 +232,11 @@
     "send": "Yuborish",
     "delete": "O'chirish"
   },
+  "giftStopped": {
+    "title": "Gift sotuvi to'xtatilgan",
+    "text": "Stars sotib oling va yoqqan giftni Telegram'da o'zingiz yuboring.",
+    "cta": "Stars sotib olish"
+  },
   "gift": {
     "title": "Gift yuborish",
     "subtitle": "Do'stlaringizga sovg'a yuboring",
